@@ -33,8 +33,6 @@ Le regole sono in quattro skill, più cinque skill di QA test, SCATTO, bozza e r
 
 Le skill di QA test non si attivano da sole: `qa-test` parte quando l'utente accetta la proposta a fine lavoro, le skill mirate quando le richiama `qa-test` o quando l'utente chiede solo una parte (ad esempio "fai solo il test grafico"). Anche SCATTO, bozza e revisione partono solo quando l'utente le chiede.
 
-Il pacchetto include anche il mod `quota-tracker` (`hooks/quota-tracker/`): una barra sopra il prompt con la quota settimanale rimasta, il consumo dell'ultimo prompt, il totale di sessione e i token; `/quota` apre la cronologia per turno e `/quota-clear` la cancella. Tutto resta in locale, senza salvare prompt o conversazioni; i dettagli sono in `hooks/quota-tracker/README.md`.
-
 Un hook `SessionStart` carica in ogni sessione un nucleo breve di regole (`hooks/session-context.md`), che impone a Claude di caricare le skill complete con lo strumento Skill prima di scrivere codice. Il nucleo deve restare breve: dei testi troppo lunghi aggiunti da un hook, Claude Code mostra al modello solo un'anteprima. Un hook `PostToolUse`, dopo ogni modifica a un file di codice, a uno schema (`.prisma`, `.graphql`) o a una migrazione (`.sql`), ricorda le regole e di caricare le skill se non è ancora stato fatto; se il file sembra sensibile (dal nome, come `auth`, `policy`, `.rules`, `.env`, o dal contenuto, come `CREATE POLICY`, `password`, `innerHTML`), ricorda anche di caricare `security-basics`. Richiede `jq`.
 
 ## Installazione
