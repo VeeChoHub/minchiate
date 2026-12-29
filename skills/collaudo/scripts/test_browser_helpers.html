@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<!-- Controllo dei copioni: python3 -m http.server --bind 127.0.0.1 in questa cartella, poi apri questa pagina. Il titolo diventa «ok» o l'errore. -->
+<html lang="it"><meta charset="utf-8"><title>in corso</title>
+<body>
+<input id="search" placeholder="Cerca">
+<input id="unnamed">
+<button id="icon" style="position:fixed;left:300px;top:0;width:40px;height:40px"></button>
+<p id="result">niente</p>
+<div style="height:3000px"></div>
+<script src="browser_helpers.js"></script>
+<script>
+  const search = document.getElementById('search'), unnamed = document.getElementById('unnamed'), result = document.getElementById('result');
+  search.addEventListener('input', () => { search.placeholder = search.value ? '' : 'Cerca'; });
+  document.getElementById('icon').addEventListener('click', () => { result.textContent = 'icona toccata'; });
+  const later = document.createElement('p');
+  later.textContent = 'In fondo';
+  addEventListener('scroll', () => { if (scrollY > 900) document.body.append(later); });
+  const check = (condition, message) => { if (!condition) throw new Error(message); };
+  (async () => {
+    // il campo perde l'etichetta quando è compilato: il secondo «Cerca» deve trovarlo lo stesso
+    await qa.run([{ fill: 'Cerca', text: 'pane' }, { fill: 'Cerca', text: 'latte' }, { fill: 1, text: 'secondo' }]);
+    check(search.value === 'latte' && unnamed.value === 'secondo', 'fill ha scritto nel campo sbagliato');
+    const error = await qa.run([{ fill: 'Prezzo', text: '1', timeout: 200 }]).catch(e => e.message);
+    check(error.includes('campi: 0 «latte», 1 «secondo»'), `l'errore non elenca i campi: ${error}`);
+    await qa.run([{ point: [320, 20] }, { expect: 'icona toccata' }, { scroll: 'In fondo' }]);
+    check(scrollY > 900, 'non ha scorso');
+    await qa.run([{ scroll: -5000 }]);
+    check(scrollY === 0, 'non è tornato in cima');
+    check(/scorrendo/.test(await qa.run([{ scroll: 'Mai', timeout: 700 }]).catch(e => e.message)), 'scroll non si ferma');
+    document.title = 'ok';
+  })().catch(e => { document.title = e.message; });
+</script>
