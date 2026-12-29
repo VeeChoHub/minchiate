@@ -36,7 +36,7 @@ Il passo è finito quando hai l'elenco numerato di tutti i casi e di tutti i pun
 ## 3. Chiedi prima di scrivere
 Un documento che chiede quattordici account a chi ne ha uno solo lascia metà dei passi bloccati. Una sola domanda a scelta (`AskUserQuestion`), saltando quello che il progetto dice già:
 - **dove si prova**: staging, locale o altro, da quale commit; se il database è lo stesso della produzione va scritto in testa al documento;
-- **quanti account di prova** ci sono e con quali ruoli. Il documento usa quelli; i passi che ne chiedono altri stanno in percorsi separati, così si saltano senza bloccare il resto;
+- **quanti account di prova** ci sono, con quali ruoli, e se se ne possono creare altri (con uno script o dal sito). Il documento usa quelli; i passi che ne chiedono altri stanno in percorsi separati, così si saltano senza bloccare il resto;
 - **quali dispositivi**: computer, telefono vero o simulatore, larghezze, secondo dispositivo, versione precedente dell'app;
 - **quali fonti mancano** dall'elenco che hai trovato (scrivilo nella domanda).
 
@@ -49,6 +49,8 @@ Dividi i casi in Parti e ordinale **per rischio decrescente**: prima quello che,
 
 Ogni Parte usa dati e nomi suoi (spazi, progetti, clienti, codici che devono essere unici): così le Parti si provano in qualsiasi ordine, anche con un account solo.
 
+Anche dentro una Parte, due percorsi che non si servono l'uno dell'altro hanno **account e dati diversi**, finché gli account del passo 3 bastano: `/collaudo` può farli insieme. Se gli account li crea uno script di preparazione, averne uno per percorso non costa niente. In un documento vero quasi tutti i 20 percorsi dei pagamenti usavano lo stesso acquirente, e sono andati in fila.
+
 ## 5. Scrivere i percorsi
 Prima leggi `references/modello-piano.md`: ha lo scheletro del documento e il formato di un percorso. `/collaudo` ritaglia i percorsi dai titoli e conta i passi dai numeri, quindi quei formati vanno rispettati alla lettera.
 
@@ -58,7 +60,8 @@ Le aree grandi (una specifica intera, decine di casi) si affidano a un subagente
 - le fonti con i percorsi assoluti, in sola lettura, e quale vince;
 - le scelte già fatte dagli sviluppatori, copiate dalla fonte e non a memoria;
 - account, dispositivi e ambiente del passo 3;
-- le regole di questa skill e il formato del percorso, copiati per intero;
+- le regole di questa skill, il formato del percorso e «La riga «Corsia»», copiati per intero;
+- i nomi dei servizi e degli account comuni a più Parti (notifiche di pagamento, Amministratore), da usare alla lettera nelle righe «Corsia»;
 - il file dove scrivere la sua Parte (nella cartella temporanea) e la sua cartella dei file di prova. Risponde solo con il conteggio dei percorsi, i dubbi e i casi lasciati fuori.
 
 Metti prima, dentro ogni Parte, i percorsi che cambiano un numero o perdono un dato. Dieci-venti percorsi per un'area grande sono la misura giusta. Se l'ordine di esecuzione non è quello dei numeri, scrivilo in testa alla Parte.
@@ -74,7 +77,8 @@ Crea davvero, nella cartella dei file creati e divisi per Parte, tutti i file ch
 ## 7. Unire e controllare
 Unisci le Parti nel documento finale, poi controlla. Il documento è pronto quando:
 - ogni caso e ogni punto dell'elenco del passo 2 è nell'Appendice B con il suo percorso, oppure nell'Appendice C con il motivo;
-- ogni percorso ha «Copre», «Serve» e almeno un «Atteso»;
+- ogni percorso ha «Copre», «Serve», «Corsia» e almeno un «Atteso»;
+- `python3 <cartella di questa skill>/../collaudo/scripts/lanes.py check "<documento.md>"` non elenca niente da sistemare. Se i turni superano di metà il minimo, i nomi in «cambiati da più percorsi» dicono quali account dividere;
 - ogni file citato esiste, nella cartella dei file creati o nel pacchetto indicato;
 - i rimandi tra percorsi, appendici e dubbi puntano a qualcosa che esiste, e nessun numero di percorso è doppio;
 - gli attesi delle Parti scritte dai subagenti non si contraddicono tra loro. Dove due Parti dicono cose diverse sulla stessa schermata, torna alla fonte;
@@ -84,7 +88,7 @@ Con i controlli fatti da comandi, non a occhio: il documento può avere migliaia
 
 ## 8. Consegna
 Rispondi con:
-- il percorso del documento, quanti percorsi e quante caselle, e che nessuno è stato ancora provato;
+- il percorso del documento, quanti percorsi e quante caselle, in quanti turni si fa a corsie, e che nessun percorso è stato ancora provato;
 - cosa serve prima di cominciare (server, build, file mancanti);
 - i possibili difetti trovati scrivendo, uno per riga: si guardano prima del collaudo;
 - i dubbi che cambiano più attesi, e quanti sono gli altri.

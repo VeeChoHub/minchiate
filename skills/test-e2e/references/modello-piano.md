@@ -9,6 +9,7 @@ Le parti tra `< >` si sostituiscono. Titoli, ordine e simboli restano questi: `/
 
 **Copre:** <casi, punti delle note, paragrafi delle specifiche>
 **Serve:** <spazio e tipo, ruolo, dispositivo, percorsi da fare prima, dati già presenti con i valori, file con il percorso relativo>
+**Corsia:** cambia <account e dati che modifica>; usa <servizi comuni che gli servono>; dopo <percorsi>; attesa <minuti> min
 **Passi:**
 - [ ] 1. <un'azione, con le voci tra « »>
   - [ ] **Atteso:** <il risultato esatto> (<fonte>)
@@ -20,6 +21,18 @@ Le parti tra `< >` si sostituiscono. Titoli, ordine e simboli restano questi: `/
 Un'azione per passo, numerata da 1 in ogni percorso: gli esiti citano il numero, e `/collaudo` controlla che non ne manchi nessuno. Un percorso si legge da solo: quello che serve sapere sta in «Serve», nelle note della sua Parte o nella sua preparazione, non in un altro percorso. L'atteso sta sotto il passo che lo produce. Se un valore va annotato per dopo, il passo finisce con `________`.
 
 Esempio di atteso che si può controllare: «3 articoli · Totale 128,40 €», pulsante «Paga» grigio e spento, nello storico c'è una riga sola con lo stato «In preparazione». Esempio che non si può controllare: «la tabella si carica correttamente».
+
+## La riga «Corsia»
+`/collaudo` fa girare più percorsi insieme e sceglie quali da questa riga: due percorsi si escludono quando uno **cambia** quello che l'altro cambia o usa. Conta il nome alla lettera, quindi ogni account e ogni servizio si chiama nello stesso modo in tutto il documento. «cambia» c'è sempre, le altre voci solo se servono.
+
+| Voce | Cosa ci va, separato da virgole |
+|---|---|
+| `cambia` | gli account con cui si entra, gli spazi e i dati che il percorso modifica, i servizi comuni che ferma. `cambia niente` se legge soltanto o ha un database suo. `cambia tutto` se deve girare da solo: un'operazione su tutti i dati, un atteso che conta i dati di tutti, un blocco per indirizzo di rete |
+| `usa` | quello che deve restare com'è mentre lavora: le notifiche di pagamento accese, l'account amministratore con cui guarda soltanto |
+| `dopo` | i percorsi di cui usa il risultato, anche `Parte 3` per tutti quelli di una Parte. Ogni vincolo d'ordine scritto nel documento sta anche qui |
+| `attesa` | i minuti in cui si aspetta e basta (una scadenza): questi percorsi partono per primi |
+
+Esempio: `**Corsia:** cambia Business 2, Anna, notifiche di pagamento; usa Amministratore; dopo 2.1; attesa 45 min`.
 
 ## Scheletro del documento
 

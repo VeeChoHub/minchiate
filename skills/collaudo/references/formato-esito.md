@@ -4,6 +4,8 @@
 
 Chi esegue un percorso scrive un **file di lavoro** con le sole sezioni che lo riguardano, nello stesso formato: `### 2.1 · …` e, se servono, `## Difetti` (con l'intestazione della tabella), `## Osservazioni`, `## Dati di prova creati`. Niente intestazione e niente `## Parte`: le mette lo script. Nella prima colonna della tabella vanno i numeri dei passi del documento (`3`, `4-6`, `7, 9`): ognuno deve comparire.
 
+Più percorsi girano insieme, quindi ognuno numera i suoi difetti da un numero provvisorio tutto suo (`D-20101` per il 2.1), anche nei nomi delle schermate. `outcome.py add` li cambia nei primi numeri liberi.
+
 ## Simboli
 - ✅ come l'atteso.
 - ❌ diverso dall'atteso: c'è sempre un difetto `D-NN` nella tabella «Difetti».

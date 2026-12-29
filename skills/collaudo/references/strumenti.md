@@ -24,6 +24,14 @@ eval(await (await fetch('http://127.0.0.1:8799/helpers.js')).text())
 | `{read: /^Totale/}` | restituisce le righe che corrispondono, per annotare un valore |
 | `{wait: 1000}` | attesa fissa, solo se non c'è un testo da aspettare |
 
+**Dopo ogni `navigate`** l'azione seguente, nello stesso batch, rimette gli helper e aspetta un testo della pagina nuova; poi vengono screenshot e letture:
+
+```js
+eval(await (await fetch('http://127.0.0.1:8799/helpers.js')).text()); await qa.run([{expect: 'I tuoi ordini'}])
+```
+
+Riparte appena la pagina è pronta, e con Next.js il primo tocco aspetta da solo che React si colleghi. Un'attesa fissa al suo posto è costata 44 minuti in un collaudo solo.
+
 Un passo tipico è un solo `browser_batch` con due azioni, copione e screenshot:
 
 ```js
@@ -36,14 +44,16 @@ await qa.run([{tap: 'Carrello'}, {fill: 'Quantità', text: '3'}, {tap: 'Aggiorna
 - Se la risposta dice «toccato «…»», il testo non era identico: controlla che sia il pulsante giusto.
 - Un copione dura al massimo 38 secondi: per un'operazione lunga, un secondo copione che aspetta il testo finale.
 - `tap` chiama il pulsante, non muove il mouse. Le azioni di `computer` servono solo per trascinare, premere a lungo o passare sopra, con uno screenshot prima: tocchi, scorrimento e testo stanno nel copione.
-- Dopo un'azione si aspetta il testo che deve comparire (`expect`), non un tempo fisso: `computer` con `wait` spezza il copione e costa una risposta in più.
+- Dopo un'azione si aspetta il testo che deve comparire (`expect`). `computer` con `wait` serve solo sulle pagine esterne (il pagamento), dove gli helper non si caricano.
+- Nel terminale si aspetta una condizione, con un limite: `for i in $(seq 30); do <controllo> && break; sleep 1; done`.
 - Un `fill` andato bene dice che il campo contiene il testo, non che l'app l'ha usato: l'atteso si legge sempre da quello che l'app mostra dopo.
 
 ## Browser integrato
 - La dimensione della finestra si perde quando il turno finisce: la prima azione di ogni turno è `resize_window` (1440×900 per il computer, 390×844 per il telefono). Dopo un cambio di dimensione le coordinate di prima non valgono più.
 - Se il pannello è nascosto la pagina rallenta o si ferma (app Flutter bianca) e non riceve il focus: il coordinatore lo mostra con `show_pane` («preview»). I copioni funzionano lo stesso, più lenti. Il pannello del simulatore lo copre.
 - Il risultato di uno screenshot dice dove è stato salvato il file (`[Image: source: …]`). Copialo subito nella cartella delle schermate con il nome giusto: `cp "<source>" "<schermate>/2.1-02-<cosa-si-vede>.jpg"`.
-- Due schede sulla stessa app condividono l'accesso: bastano per «due dispositivi, stesso account».
+- Due schede sullo stesso indirizzo condividono l'accesso: bastano per «due dispositivi, stesso account».
+- **Una sessione per corsia:** se l'app gira su localhost, ogni sottodominio ha il suo accesso: `http://corsia2.localhost:3000`, `http://corsia3.localhost:3000`, con lo stesso server dei file di prova. I link delle email riportano all'indirizzo principale: i percorsi che registrano un account vanno nella corsia che usa quello. Su un indirizzo https le schede hanno un accesso solo: una corsia nel browser, una nel simulatore, le altre da terminale.
 - Una pagina che somma i dati di tutti gli spazi dell'account si fotografa ritagliata, con `zoom` sulla parte che serve.
 - La console e la rete (`read_console_messages`, `read_network_requests`) si guardano quando un passo non dà l'atteso, per trovare la causa.
 

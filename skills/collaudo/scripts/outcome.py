@@ -6,7 +6,8 @@ uso: python3 outcome.py next  <esito.md> <documento.md>
      python3 outcome.py path  <documento.md> <percorso>
          il testo di un percorso, con le note e la preparazione della sua Parte
      python3 outcome.py add   <esito.md> <documento.md> <file del percorso.md> <schermate>
-         controlla il file scritto da chi ha eseguito il percorso e lo unisce agli esiti
+         controlla il file scritto da chi ha eseguito il percorso e lo unisce agli esiti; i difetti con un
+         numero provvisorio (li dà lanes.py) prendono i primi liberi, nel file, negli esiti e nelle schermate
      python3 outcome.py state <esito.md> <D-NN> <aperto|corretto|con riserva|accettato>
          aggiorna lo stato di un difetto
 
@@ -17,6 +18,7 @@ import re
 import sys
 import tempfile
 from collections import Counter
+from itertools import count
 from pathlib import Path
 
 sys.dont_write_bytecode = True  # niente __pycache__ nella cartella del plugin
@@ -26,6 +28,8 @@ from build_report import (DEFECT_STATES, OUTCOME_PLURALS, OUTCOMES, PATH_HEADING
 
 PATH_ID = re.compile(r'^\d+\.\d+$')
 DEFECT_ROW = re.compile(r'^\| *(D-\d+) *\|.*\|$', re.M)
+DEFECT_CODE = re.compile(r'\bD-(\d+)')
+FIRST_PROVISIONAL_DEFECT = 10_000
 PLAN_STEP = re.compile(r'^- \[[ xX]\] (\d+)\. ', re.M)
 FREE_TRIAL = re.compile(r'^Libera\b', re.I)
 FREE_TRIALS_PER_PATH = 3
@@ -62,6 +66,13 @@ def heading(section):
 
 
 # --- lettura del documento dei test ----------------------------------------------
+
+def path_sections(plan):
+    """Il testo di ogni percorso, dal suo titolo a quello dopo."""
+    _, chapters = split_sections(plan, '##')
+    sections = (s for chapter in chapters for s in split_sections(chapter, '###')[1])
+    return {match.group(1): s for s in sections if (match := PATH_HEADING.match(s))}
+
 
 def path_text(plan, path_id):
     """Il percorso, l'introduzione della sua Parte e la parte dell'Appendice A che la prepara."""
@@ -147,6 +158,38 @@ def find_problems(piece, plan, shots, known_defects):
     return problems
 
 
+# --- numeri dei difetti ----------------------------------------------------------------
+
+def provisional_defect(path_id):
+    """Il primo numero di difetto di un percorso (2.1 -> D-20101): due agenti insieme non usano mai lo stesso."""
+    part, number = map(int, path_id.split('.'))
+    return f'D-{part * FIRST_PROVISIONAL_DEFECT + number * 100 + 1}'
+
+
+def first_free_defect(outcome):
+    numbers = map(int, DEFECT_CODE.findall(outcome))
+    return max((n for n in numbers if n < FIRST_PROVISIONAL_DEFECT), default=0) + 1
+
+
+def final_defects(defects, outcome):
+    """Solo i difetti in tabella: nel testo un codice dell'app può somigliare a un numero provvisorio."""
+    codes = filter(None, (DEFECT_CODE.fullmatch(defect['id']) for defect in defects))
+    provisional = sorted(n for n in (int(code.group(1)) for code in codes) if n >= FIRST_PROVISIONAL_DEFECT)
+    return {f'D-{old}': f'D-{new:02d}' for old, new in zip(provisional, count(first_free_defect(outcome)))}
+
+
+def renumber(text, numbering):
+    return DEFECT_CODE.sub(lambda match: numbering.get(match.group(0), match.group(0)), text)
+
+
+def renamed_shots(shots, numbering):
+    """Le schermate dei difetti che cambiano numero: file di oggi e nome nuovo."""
+    renamed = [(file, file.with_name(renumber(file.name, numbering))) for file in shots.files if file.name.startswith('D-')]
+    return [(file, target) for file, target in renamed if file != target]
+
+
+# --- unione ------------------------------------------------------------------------------
+
 def merge_path(sections, plan, path_id, text):
     """Mette il percorso nella sua Parte, in ordine; se c'era già lo sostituisce."""
     part = path_id.split('.')[0]
@@ -205,11 +248,10 @@ def command_next(outcome_file, plan_file):
     report = parse_outcome(outcome)
     done = {p['id']: p['outcome'] for p in all_paths(report) if p['outcome']}
     left = [i for i in planned_paths(plan) if i not in done]
-    used = [int(n) for n in re.findall(r'\bD-(\d+)', outcome)]
     counts = Counter(done.values())
     print(f'fatti {len(done)} su {len(done) + len(left)}: ' + ', '.join(f'{counts[k]} {label}' for k, label in OUTCOME_PLURALS.items()))
     print('mancano: ' + (', '.join(left) or 'nessuno'))
-    print(f'primo difetto libero: D-{max(used, default=0) + 1:02d}')
+    print(f'primo difetto libero: D-{first_free_defect(outcome):02d}')
     still_open = [f"{d['id']} ({d['severity']}, {', '.join(d['paths'])})" for d in report['defects'] if d['state'] == 'aperto']
     print('difetti aperti: ' + (', '.join(still_open) or 'nessuno'))
     return 0
@@ -228,13 +270,24 @@ def command_add(outcome_file, plan_file, piece_file, shots_folder):
     if not all_paths(piece) and not piece['retests']:
         print('DA SISTEMARE: nel file non c\'è né un percorso «### N.M · titolo» né una sezione «## Ritest · data»')
         return 1
-    problems = find_problems(piece, plan, Shots(shots_folder), parse_outcome(outcome)['defects'])
+    shots, numbering = Shots(shots_folder), final_defects(piece['defects'], outcome)
+    problems = find_problems(piece, plan, shots, parse_outcome(outcome)['defects'])
+    renamed = renamed_shots(shots, numbering)
+    problems += [f'schermata {target.name}: esiste già, è di un altro difetto' for _, target in renamed if target.exists()]
     for problem in problems:
         print('DA SISTEMARE:', problem)
     if problems:
         return 1
+    # Gli esiti per ultimi: se ci si ferma a metà non citano schermate che non ci sono.
+    for file, target in renamed:
+        file.rename(target)
+    if numbering:
+        piece_text = renumber(piece_text, numbering)
+        write_atomically(piece_file, piece_text)
     write_atomically(outcome_file, merge(outcome, plan, piece_text))
     print('aggiunto: ' + (', '.join(p['id'] for p in all_paths(piece)) or 'ritest'))
+    if numbering:
+        print('difetti: ' + ', '.join(f'{old} ora è {new}' for old, new in numbering.items()))
     return command_next(outcome_file, plan_file)
 
 

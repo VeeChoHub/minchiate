@@ -40,6 +40,9 @@ FIRST = f'### 1.1 · Primo\n{TABLE}| 1-2 Apri il 05/11 | ✅ «Uno» | `1.1-01` 
 SECOND = (f'### 1.2 · Secondo\n{TABLE}| 1 Apri | ❌ D-01 | `1.2-01` |\n{FREE}\n**Esito 1.2:** ❌ D-01\n{DEFECTS}'
           '| D-01 | alto | 1.2 | saldo 9 | saldo 10 | aperto | `1.2-01` |\n\n## Dati di prova creati\n- conto «Banca»\n')
 THIRD = f'### 1.10 · Terzo\nmanca il telefono\n\n**Esito 1.10:** ⏸️ manca il telefono\n\n## Dati di prova creati\n- azienda «Prova»\n'
+# numeri provvisori: 1.2 lavora mentre altri percorsi trovano difetti
+PROVISIONAL = (f'### 1.2 · Secondo\n{TABLE}| 1 Apri | ❌ D-10201, D-10202 | `1.2-01`, `D-10201` |\n{FREE}\n**Esito 1.2:** ❌ D-10201, D-10202\n{DEFECTS}'
+               '| D-10201 | alto | 1.2 | saldo 7, come D-01 | saldo 10 | aperto | `D-10201` |\n| D-10202 | basso | 1.2 | ordine D-20240 grigio | blu | aperto | `1.2-01` |\n')
 RETEST = '## Ritest · 2/2/2030\n| D | Prova | Esito | Schermata |\n|---|---|---|---|\n| D-01 | 1.2 | ✅ saldo 10 | `R-D01` |\n'
 
 with tempfile.TemporaryDirectory() as temporary:
@@ -93,6 +96,23 @@ with tempfile.TemporaryDirectory() as temporary:
         code, text = add(broken)
         assert code == 1 and expected in text, text
     assert outcome.read_text(encoding='utf-8') == merged
+
+    # i numeri provvisori prendono i primi liberi negli esiti, nel file del percorso e nelle schermate
+    (folder / 'shots' / 'D-10201-saldo-sbagliato.png').write_bytes(b'x')
+    (folder / 'shots' / 'D-02-di-un-altro.png').write_bytes(b'y')
+    code, text = add(PROVISIONAL)
+    assert code == 0 and 'D-10201 ora è D-02, D-10202 ora è D-03' in text and 'primo difetto libero: D-04' in text, text
+    renumbered = outcome.read_text(encoding='utf-8')
+    assert 'D-102' not in renumbered + (folder / 'piece.md').read_text(encoding='utf-8')
+    assert '| D-02 | alto | 1.2 | saldo 7, come D-01 |' in renumbered and '| D-03 | basso | 1.2 | ordine D-20240 grigio |' in renumbered
+    assert (folder / 'shots' / 'D-02-saldo-sbagliato.png').exists() and not (folder / 'shots' / 'D-10201-saldo-sbagliato.png').exists()
+    # riunire lo stesso file non assegna numeri nuovi; un nome già preso non si sovrascrive
+    assert add((folder / 'piece.md').read_text(encoding='utf-8'))[0] == 0 and outcome.read_text(encoding='utf-8') == renumbered
+    for name in ('D-10201-uguale.png', 'D-04-uguale.png'):
+        (folder / 'shots' / name).write_bytes(b'z')
+    code, text = add(PROVISIONAL)
+    assert code == 1 and 'D-04-uguale.png: esiste già' in text and outcome.read_text(encoding='utf-8') == renumbered, text
+    outcome.write_text(merged, encoding='utf-8')
 
     assert add(RETEST)[0] == 0
     assert run('state', outcome, 'D-01', 'corretto')[0] == 0 and run('state', outcome, 'D-09', 'corretto')[0] == 1

@@ -4,6 +4,9 @@
 <body>
 <input id="search" placeholder="Cerca">
 <input id="unnamed">
+<input type="email" placeholder="Email">
+<input type="number" placeholder="Pezzi">
+<button id="late">Salva</button>
 <button id="icon" style="position:fixed;left:300px;top:0;width:40px;height:40px"></button>
 <p id="result">niente</p>
 <div style="height:3000px"></div>
@@ -21,12 +24,20 @@
     await qa.run([{ fill: 'Cerca', text: 'pane' }, { fill: 'Cerca', text: 'latte' }, { fill: 1, text: 'secondo' }]);
     check(search.value === 'latte' && unnamed.value === 'secondo', 'fill ha scritto nel campo sbagliato');
     const error = await qa.run([{ fill: 'Prezzo', text: '1', timeout: 200 }]).catch(e => e.message);
-    check(error.includes('campi: 0 «latte», 1 «secondo»'), `l'errore non elenca i campi: ${error}`);
+    check(error.includes('campi: 0 «latte», 1 «secondo», 2 «Email», 3 «Pezzi»'), `l'errore non elenca i campi: ${error}`);
     await qa.run([{ point: [320, 20] }, { expect: 'icona toccata' }, { scroll: 'In fondo' }]);
     check(scrollY > 900, 'non ha scorso');
     await qa.run([{ scroll: -5000 }]);
     check(scrollY === 0, 'non è tornato in cima');
     check(/scorrendo/.test(await qa.run([{ scroll: 'Mai', timeout: 700 }]).catch(e => e.message)), 'scroll non si ferma');
+    await qa.run([{ fill: 'Email', text: 'prova@example.test' }, { fill: 'Pezzi', text: '3' }]);
+    check(document.querySelector('[type=email]').value === 'prova@example.test', 'il campo email non si compila');
+    // pagina di Next.js: il pulsante si vede subito, ma risponde solo quando React lo collega
+    const late = document.getElementById('late');
+    window.__next_f = [];
+    setTimeout(() => { late.__reactFiber$prova = {}; late.addEventListener('click', () => { result.textContent = 'salvato'; }); }, 1200);
+    await qa.run([{ tap: 'Salva' }, { expect: 'salvato' }]);
+    delete window.__next_f;
     document.title = 'ok';
   })().catch(e => { document.title = e.message; });
 </script>

@@ -11,6 +11,7 @@
   const SETTLE = 300; // il tempo di far partire l'animazione dopo un tocco
   const FILL_ATTEMPTS = 4;
   const SCROLL_STEP = 500;
+  const HYDRATION_GRACE = 5000; // quanto si aspetta che React si colleghi a una pagina resa dal server
   const FIELD_GRACE = 1000; // quanto si aspetta un campo prima di cercarlo dal suo valore
   const TAPPABLE = 'button,a,summary,label,input,select,[role=button],[role=tab],[role=menuitem],[role=option],[role=checkbox],[role=radio],[role=switch]';
 
@@ -81,6 +82,16 @@
     }
     return null;
   }
+
+  /**
+   * Next.js mostra pulsanti e campi prima che React li colleghi: un tocco in quel momento va perso, un testo si cancella.
+   * ponytail: riconosce solo React con Next.js; per altri framework si aggiunge qui il loro segno.
+   */
+  const servedByNext = () => !!(window.__next_f || document.getElementById('__NEXT_DATA__'));
+  const isLive = node => !servedByNext() || Object.keys(node).some(key => key.startsWith('__reactFiber$'));
+
+  /** Il nodo trovato, quando risponde davvero; se React non lo gestisce, dopo un po' lo si usa com'è. */
+  const untilLive = async find => await until(() => { const node = find(); return node && isLive(node) && node; }, HYDRATION_GRACE) || find();
 
   const isDisabled = node => !!node.disabled || node.getAttribute('aria-disabled') === 'true';
 
@@ -157,8 +168,9 @@
 
   const ACTIONS = {
     async tap(wanted, { timeout, index }) {
-      const node = await until(() => findTap(wanted, index), timeout);
-      if (!node) throw new Error(`non trovo da toccare ${show(wanted)} · vicino: «${nearest(wanted)}»`);
+      const found = await until(() => findTap(wanted, index), timeout);
+      if (!found) throw new Error(`non trovo da toccare ${show(wanted)} · vicino: «${nearest(wanted)}»`);
+      const node = await untilLive(() => findTap(wanted, index)) || found;
       if (isDisabled(node)) throw new Error(`${show(wanted)} c'è ma è spento`);
       const touched = label(node);
       if (!isFlutter()) node.scrollIntoView({ block: 'center' });
@@ -169,8 +181,9 @@
     },
     async fill(wanted, { timeout, text }) {
       const find = () => findField(wanted);
-      const field = await until(find, Math.min(FIELD_GRACE, timeout)) || await findByFocus(wanted) || await until(find, timeout);
-      if (!field) throw new Error(`non trovo il campo ${show(wanted)} · campi: ${describeFields()}`);
+      const found = await until(find, Math.min(FIELD_GRACE, timeout)) || await findByFocus(wanted) || await until(find, timeout);
+      if (!found) throw new Error(`non trovo il campo ${show(wanted)} · campi: ${describeFields()}`);
+      const field = await untilLive(find) || found;
       focusField(field, true);
       await frames(3);
       const target = document.activeElement && isField(document.activeElement) ? document.activeElement : field;
@@ -179,7 +192,8 @@
       // Se Flutter collega il campo dopo che ci si è scritto, rimette il valore di prima: si riscrive.
       for (let attempt = 0; attempt < FILL_ATTEMPTS && (attempt === 0 || target.value !== text); attempt++) {
         setValue.call(target, text);
-        target.setSelectionRange?.(text.length, text.length);
+        // i campi email, numero e data non hanno il cursore: lì setSelectionRange è un errore
+        if (target.selectionStart !== null) target.setSelectionRange?.(text.length, text.length);
         for (const name of ['input', 'change']) target.dispatchEvent(new Event(name, { bubbles: true }));
         await frames(3);
       }
