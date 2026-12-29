@@ -10,6 +10,7 @@ from pathlib import Path
 
 HELPERS = Path(__file__).with_name('browser_helpers.js')
 DEFAULT_PORT = 8799
+LOCAL_HOSTS = ('127.0.0.1', 'localhost')
 
 
 class Handler(http.server.SimpleHTTPRequestHandler):
@@ -17,6 +18,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
 
     def translate_path(self, path):
         return str(HELPERS) if path.split('?')[0] == '/helpers.js' else super().translate_path(path)
+
+    def send_head(self):
+        # DNS rebinding: un sito che punta il suo dominio a 127.0.0.1 passa il controllo CORS, ma non questo
+        if self.headers.get('Host', '').split(':')[0] not in LOCAL_HOSTS:
+            self.send_error(403)
+            return None
+        return super().send_head()
 
     def end_headers(self):
         # solo la pagina in prova può leggere i file, non qualsiasi sito aperto nel browser
